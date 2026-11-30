@@ -36,6 +36,7 @@ jobs:
           cp index.html _site/
           cp -r f1 _site/
           cp -r papers _site/
+          cp -r films _site/
           [ -f CNAME ] && cp CNAME _site/ || true
 
       - name: Setup Pages
