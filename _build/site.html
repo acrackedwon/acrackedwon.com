@@ -344,6 +344,7 @@
         const sc = r.width < introW ? introW / r.width : 1;
         const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
         card.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
+        window.__introFrom = { dx, dy, sc };
         card.offsetHeight; card.style.transition = '';
       };
       scrollTo(0, 0);
@@ -562,7 +563,12 @@
   window.__enter = () => {
     if (!root.classList.contains('intro')) return false;
     root.classList.remove('intro');
-    document.querySelector('.hero-card').style.transform = '';
+    /* The move home is driven frame by frame from the tilt loop (on the same
+       curve and clock as the figure's turn) rather than as a CSS transition:
+       Safari skipped that transition and the card jumped straight home. */
+    const hc = document.querySelector('.hero-card');
+    hc.style.transition = 'none';
+    if (!window.__tiltState || !window.__introFrom) hc.style.transform = '';
     rest.forEach(el => el && (el.inert = false));
     if (window.__tiltState) window.__tiltState.enter();
     requestAnimationFrame(() => window.__navSync && window.__navSync());
@@ -702,6 +708,15 @@
     const live = on && !reduced;
     S.x.to = live ? at.x * 100 : 0; S.y.to = live ? at.y * 100 : 0; S.l.to = live ? 100 : 0;
   };
+  // leaving the intro: slide the card from the centre back to its slot, on the stage tween
+  const heroCard = document.querySelector('.hero-card');
+  const moveHome = () => {
+    const f = window.__introFrom;
+    if (!f || document.documentElement.classList.contains('intro')) return;
+    const k = 1 - state.stage;
+    if (k <= 0) { heroCard.style.transform = ''; heroCard.style.transition = ''; window.__introFrom = null; return; }
+    heroCard.style.transform = 'translate(' + (f.dx * k).toFixed(2) + 'px,' + (f.dy * k).toFixed(2) + 'px) scale(' + (1 + (f.sc - 1) * k).toFixed(4) + ')';
+  };
   const write = () => {
     const sx = S.x.cur / 100, sy = S.y.cur / 100, lit = clamp(S.l.cur / 100, 0, 1);
     state.x = sx; state.y = sy; state.lit = lit;
@@ -723,6 +738,7 @@
       state.stage = easeOut(x);
       if (x < 1) busy = true; else stageT0 = 0;
     }
+    moveHome();
     write();
     const more = state.onFrame ? state.onFrame(dt) : false;   // the 3D scene may keep us awake (animation)
     if (busy || more) raf = requestAnimationFrame(tick); else { raf = 0; prev = 0; }
